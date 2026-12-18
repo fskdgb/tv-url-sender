@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>電視網址快傳</title>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --panel: #151a22;
+      --panel-2: #1d2430;
+      --text: #f3f6fa;
+      --muted: #9aa7b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: #2a3444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .mode-switch { display: flex; gap: 8px; }
+    button, input {
+      font: inherit;
+      color: var(--text);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    button {
+      background: var(--panel-2);
+      padding: 10px 14px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    button.active {
+      background: var(--accent);
+      color: #061018;
+      border-color: var(--accent);
+    }
+    button.primary {
+      background: var(--accent-2);
+      color: #06180c;
+      border-color: var(--accent-2);
+      padding: 14px 18px;
+      font-size: 1.05rem;
+    }
+    .room-box { display: flex; align-items: center; gap: 8px; }
+    .room-box input {
+      width: 96px;
+      text-align: center;
+      letter-spacing: 0.2em;
+      font-weight: 700;
+      background: var(--bg);
+      padding: 9px 10px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    input[type="url"], input[type="text"] {
+      flex: 1 1 240px;
+      background: var(--bg);
+      padding: 13px 14px;
+      font-size: 1rem;
+    }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    .history-item {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .history-meta { overflow: hidden; }
+    .history-title { font-weight: 700; }
+    .history-url {
+      color: var(--muted);
+      font-size: 0.88rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tv-hero {
+      background: var(--panel-2);
+      border: 2px solid var(--accent);
+      border-radius: 18px;
+      padding: 26px;
+      text-align: center;
+    }
+    .tv-title { font-size: 1.8rem; font-weight: 800; margin: 0 0 10px; }
+    .tv-url {
+      color: var(--accent);
+      word-break: break-all;
+      font-size: 1.15rem;
+      margin-bottom: 20px;
+    }
+    .tv-open {
+      display: inline-block;
+      text-decoration: none;
+      background: var(--accent-2);
+      color: #05160b;
+      font-weight: 800;
+      font-size: 1.4rem;
+      padding: 16px 32px;
+      border-radius: 14px;
+    }
+    .hidden { display: none; }
+    .notice {
+      background: #1a2433;
+      border-left: 4px solid var(--accent);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="mode-switch">
+        <button id="btnSender" type="button">📱 手機遙控端</button>
+        <button id="btnTv" type="button">📺 電視接收端</button>
+      </div>
+      <label class="room-box">
+        <span class="muted">房號</span>
+        <input id="roomInput" type="text" inputmode="numeric" maxlength="4" value="4829" />
+      </label>
+    </div>
+
+    <section id="senderView" class="card">
+      <h2 style="margin-top:0">傳送網址到電視</h2>
+      <div class="row">
+        <input id="urlInput" type="url" placeholder="貼上網頁影片網址（https://...）" />
+        <button id="pasteBtn" type="button">一鍵貼上</button>
+      </div>
+      <div class="row">
+        <input id="titleInput" type="text" placeholder="備註標題（選填）" />
+        <button id="sendBtn" class="primary" type="button">傳送到電視</button>
+      </div>
+      <div id="sendStatus" class="muted"></div>
+      <div class="notice">
+        提示：目前使用本機／同裝置同步示範；若要跨手機與電視外網同步，請在下方 <code>FIREBASE_CONFIG</code> 填入你的 Firebase Realtime Database 設定。
+      </div>
+      <h3 style="margin-bottom:4px">最近傳送紀錄</h3>
+      <div id="historyList"></div>
+    </section>
+
+    <section id="tvView" class="card hidden">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2 style="margin:0">電視接收端</h2>
+        <label class="muted">
+          <input id="autoOpenChk" type="checkbox" /> 收到後嘗試自動跳轉
+        </label>
+      </div>
+      <div id="tvEmpty" class="tv-hero" style="border-color:var(--border)">
+        <p class="tv-title">等待網址中...</p>
+        <p class="muted">請在手機端輸入相同 4 位數房號並傳送連結。</p>
+      </div>
+      <div id="tvCard" class="tv-hero hidden">
+        <p id="tvTitle" class="tv-title">未命名影片</p>
+        <div id="tvUrl" class="tv-url"></div>
+        <a id="tvOpenLink" class="tv-open" href="#" target="_blank" rel="noopener noreferrer">點此開啟影片</a>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // 若要跨裝置同步，請填入 Firebase Realtime Database 設定（留空時改用本機儲存測試）
+    const FIREBASE_DB_URL = ""; // 例如 "https://你的專案-default-rtdb.firebaseio.com"
+
+    const els = {
+      btnSender: document.getElementById("btnSender"),
+      btnTv: document.getElementById("btnTv"),
+      roomInput: document.getElementById("roomInput"),
+      senderView: document.getElementById("senderView"),
+      tvView: document.getElementById("tvView"),
+      urlInput: document.getElementById("urlInput"),
+      titleInput: document.getElementById("titleInput"),
+      pasteBtn: document.getElementById("pasteBtn"),
+      sendBtn: document.getElementById("sendBtn"),
+      sendStatus: document.getElementById("sendStatus"),
+      historyList: document.getElementById("historyList"),
+      autoOpenChk: document.getElementById("autoOpenChk"),
+      tvEmpty: document.getElementById("tvEmpty"),
+      tvCard: document.getElementById("tvCard"),
+      tvTitle: document.getElementById("tvTitle"),
+      tvUrl: document.getElementById("tvUrl"),
+      tvOpenLink: document.getElementById("tvOpenLink"),
+    };
+
+    let mode = localStorage.getItem("tv_mode") || "sender";
+    let lastSeenTs = 0;
+
+    function getRoom() {
+      const clean = (els.roomInput.value || "").replace(/\D/g, "").slice(0, 4).padEnd(4, "0");
+      els.roomInput.value = clean;
+      localStorage.setItem("tv_room", clean);
+      return clean;
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      localStorage.setItem("tv_mode", mode);
+      els.btnSender.classList.toggle("active", mode === "sender");
+      els.btnTv.classList.toggle("active", mode === "tv");
+      els.senderView.classList.toggle("hidden", mode !== "sender");
+      els.tvView.classList.toggle("hidden", mode !== "tv");
+      if (mode === "tv") pollTv();
+    }
+
+    function loadHistory(room) {
+      try { return JSON.parse(localStorage.getItem("tv_hist_" + room) || "[]"); }
+      catch { return []; }
+    }
+
+    function saveHistory(room, list) {
+      localStorage.setItem("tv_hist_" + room, JSON.stringify(list.slice(0, 15)));
+    }
+
+    function renderHistory() {
+      const room = getRoom();
+      const list = loadHistory(room);
+      els.historyList.innerHTML = "";
+      list.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = `
+          <div class="history-meta">
+            <div class="history-title"></div>
+            <div class="history-url"></div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="resend">重傳</button>
+            <button type="button" class="del">刪除</button>
+          </div>`;
+        div.querySelector(".history-title").textContent = item.title || "未命名";
+        div.querySelector(".history-url").textContent = item.url;
+        div.querySelector(".resend").onclick = () => pushPayload(item.url, item.title);
+        div.querySelector(".del").onclick = () => {
+          const next = loadHistory(room).filter((_, i) => i !== idx);
+          saveHistory(room, next);
+          renderHistory();
+        };
+        els.historyList.appendChild(div);
+      });
+    }
+
+    async function pushPayload(url, title) {
+      const room = getRoom();
+      const payload = { url, title: title || "網頁影片", ts: Date.now() };
+      const hist = loadHistory(room).filter((x) => x.url !== url);
+      hist.unshift(payload);
+      saveHistory(room, hist);
+      renderHistory();
+      localStorage.setItem("tv_latest_" + room, JSON.stringify(payload));
+
+      if (FIREBASE_DB_URL) {
+        const endpoint = `${FIREBASE_DB_URL.replace(/\/$/, "")}/rooms/${room}/latest.json`;
+        const res = await fetch(endpoint, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          els.sendStatus.textContent = "同步失敗（請檢查 Firebase 規則或網址）";
+          return;
+        }
+        els.sendStatus.textContent = "已同步到雲端房號 " + room;
+      } else {
+        els.sendStatus.textContent = "已寫入本機測試紀錄（房號 " + room + "）";
+      }
+    }
+
+    function applyTvPayload(data) {
+      if (!data || !data.url) return;
+      els.tvEmpty.classList.add("hidden");
+      els.tvCard.classList.remove("hidden");
+      els.tvTitle.textContent = data.title || "網頁影片";
+      els.tvUrl.textContent = data.url;
+      els.tvOpenLink.href = data.url;
+
+      if (els.autoOpenChk.checked && data.ts && data.ts > lastSeenTs) {
+        lastSeenTs = data.ts;
+        window.open(data.url, "_blank", "noopener,noreferrer");
+      } else if (data.ts) {
+        lastSeenTs = data.ts;
+      }
+    }
+
+    async function pollTv() {
+      const room = getRoom();
+      if (FIREBASE_DB_URL) {
+        try {
+          const endpoint = `${FIREBASE_DB_URL.replace(/\/$/, "")}/rooms/${room}/latest.json`;
+          const res = await fetch(endpoint, { cache: "no-store" });
+          if (res.ok) applyTvPayload(await res.json());
+        } catch {}
+      } else {
+        try {
+          const raw = localStorage.getItem("tv_latest_" + room);
+          if (raw) applyTvPayload(JSON.parse(raw));
+        } catch {}
+      }
+    }
+
+    els.btnSender.onclick = () => setMode("sender");
+    els.btnTv.onclick = () => setMode("tv");
+    els.roomInput.onchange = () => { renderHistory(); pollTv(); };
+
+    els.pasteBtn.onclick = async () => {
+      try {
+        els.urlInput.value = await navigator.clipboard.readText();
+        els.sendStatus.textContent = "已貼上剪貼簿內容";
+      } catch {
+        els.sendStatus.textContent = "瀏覽器限制自動讀取，請長按輸入框貼上";
+      }
+    };
+
+    els.sendBtn.onclick = () => {
+      const url = els.urlInput.value.trim();
+      if (!/^https?:\/\//i.test(url)) {
+        els.sendStatus.textContent = "請輸入以 http:// 或 https:// 開頭的網址";
+        return;
+      }
+      pushPayload(url, els.titleInput.value.trim());
+    };
+
+    const savedRoom = localStorage.getItem("tv_room");
+    if (savedRoom) els.roomInput.value = savedRoom;
+    setMode(mode);
+    renderHistory();
+    setInterval(() => { if (mode === "tv") pollTv(); }, 2500);
+  </script>
+</body>
+</html>
